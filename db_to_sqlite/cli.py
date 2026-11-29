@@ -21,6 +21,10 @@ from sqlite_utils import Database
 )
 @click.option("--sql", help="Optional SQL query to run")
 @click.option("--output", help="Table in which to save --sql query results")
+@click.option(
+    "--query", "queries", nargs=2, multiple=True, metavar="TABLE SQL",
+    help="Export a query to a table. Can be repeated.",
+)
 @click.option("--pk", help="Optional column to use as a primary key")
 @click.option(
     "--index-fks/--no-index-fks",
@@ -38,6 +42,7 @@ def cli(
     redact,
     sql,
     output,
+    queries,
     pk,
     index_fks,
     progress,
@@ -58,10 +63,14 @@ def cli(
 
     More: https://docs.sqlalchemy.org/en/13/core/engines.html#database-urls
     """
-    if not all and not table and not sql:
-        raise click.ClickException("--all OR --table OR --sql required")
+    if not all and not table and not sql and not queries:
+        raise click.ClickException("--all OR --table OR --sql OR --query required")
     if skip and not all:
         raise click.ClickException("--skip can only be used with --all")
+    if sql:
+        if not output:
+            raise click.ClickException("--sql must be accompanied by --output")
+        queries = ((output, sql),) + queries
     redact_columns = {}
     for table_name, column_name in redact:
         redact_columns.setdefault(table_name, set()).add(column_name)
@@ -164,10 +173,8 @@ def cli(
                     err=True,
                 )
             db.add_foreign_keys(foreign_keys_to_add_final)
-    if sql:
-        if not output:
-            raise click.ClickException("--sql must be accompanied by --output")
-        results = db_conn.execute(text(sql))
+    for output, query in queries:
+        results = db_conn.execute(text(query))
         rows = (dict(r._mapping) for r in results)
         db[output].insert_all(rows, pk=pk)
     if index_fks:
