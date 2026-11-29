@@ -49,6 +49,7 @@ Options:
   --redact TEXT...              (table, column) pairs to redact with ***
   --sql TEXT                    Optional SQL query to run
   --output TEXT                 Table in which to save --sql query results
+  --query TABLE SQL             Export a query to a table. Can be repeated.
   --pk TEXT                     Optional column to use as a primary key
   --index-fks / --no-index-fks  Should foreign keys have indexes? Default on
   -p, --progress                Show progress bar
@@ -82,6 +83,12 @@ If you want to save the results of a custom SQL query, do this:
         --pk=id
 
 The `--output` option specifies the table that should contain the results of the query.
+
+Use `--query TABLE SQL` more than once to export each query into its own table in the same database:
+
+    db-to-sqlite "postgresql://localhost/myblog" output.db \
+        --query posts "select id, title from blog_entry" \
+        --query authors "select id, name from author"
 
 ## Using db-to-sqlite with PostgreSQL schemas
 

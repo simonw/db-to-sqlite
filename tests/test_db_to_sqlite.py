@@ -120,3 +120,27 @@ def test_postgres_schema(tmpdir, cli_runner):
         "   [name] TEXT\n"
         ")"
     )
+
+
+def test_multiple_named_queries(tmp_path, cli_runner):
+    path = str(tmp_path / "export.db")
+    result = cli_runner([
+        "sqlite://", path, "--query", "cats", "select 1 as id",
+        "--query", "dogs", "select 2 as id", "--pk", "id"
+    ])
+    assert result.exit_code == 0, result.output
+    db = sqlite_utils.Database(path)
+    assert list(db["cats"].rows) == [{"id": 1}]
+    assert list(db["dogs"].rows) == [{"id": 2}]
+    assert db["cats"].pks == db["dogs"].pks == ["id"]
+
+
+def test_legacy_query_export(tmp_path, cli_runner):
+    path = str(tmp_path / "export.db")
+    args = ["sqlite://", path, "--sql", "select 1 as id"]
+    result = cli_runner(args)
+    assert result.exit_code != 0
+    assert "--sql must be accompanied by --output" in result.output
+    result = cli_runner(args + ["--output", "legacy"])
+    assert result.exit_code == 0, result.output
+    assert list(sqlite_utils.Database(path)["legacy"].rows) == [{"id": 1}]
