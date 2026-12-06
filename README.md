@@ -23,6 +23,10 @@ For PostgreSQL, use this:
 
     pip install 'db-to-sqlite[postgresql]'
 
+Bare `postgresql://` URLs and the older `postgres://` spelling use the
+`psycopg2` driver installed by this extra. SQLAlchemy URLs that explicitly
+name a driver, such as `postgresql+psycopg://`, still use that driver.
+
 ## Usage
 ```
 Usage: db-to-sqlite [OPTIONS] CONNECTION PATH
