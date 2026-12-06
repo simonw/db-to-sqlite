@@ -11,6 +11,11 @@ from sqlite_utils import Database
 @click.argument("path", type=click.Path(exists=False), required=True)
 @click.option("--all", help="Detect and copy all tables", is_flag=True)
 @click.option("--table", help="Specific tables to copy", multiple=True)
+@click.option(
+    "--skip-missing-tables",
+    help="Skip and report missing source tables named by --table",
+    is_flag=True,
+)
 @click.option("--skip", help="When using --all skip these tables", multiple=True)
 @click.option(
     "--redact",
@@ -42,6 +47,7 @@ def cli(
     index_fks,
     progress,
     postgres_schema,
+    skip_missing_tables,
 ):
     """
     Load data from any database into SQLite.
@@ -65,11 +71,14 @@ def cli(
     redact_columns = {}
     for table_name, column_name in redact:
         redact_columns.setdefault(table_name, set()).add(column_name)
-    db = Database(path)
     if postgres_schema:
         conn_args = {"options": "-csearch_path={}".format(postgres_schema)}
     else:
         conn_args = {}
+    if skip_missing_tables and (all or not table):
+        raise click.ClickException(
+            "--skip-missing-tables requires --table without --all"
+        )
     if connection.startswith("postgres://"):
         connection = connection.replace("postgres://", "postgresql://")
     db_conn = create_engine(connection, connect_args=conn_args).connect()
@@ -78,6 +87,18 @@ def cli(
     tables = table
     if all:
         tables = inspector.get_table_names()
+    if skip_missing_tables:
+        available = []
+        for name in tables:
+            if inspector.has_table(name):
+                available.append(name)
+            else:
+                click.echo("Skipping missing source table {!r}".format(name), err=True)
+        tables = available
+        if not tables and not sql:
+            db_conn.close()
+            return
+    db = Database(path)
     if tables:
         foreign_keys_to_add = []
         for i, table in enumerate(tables):

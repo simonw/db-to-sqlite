@@ -45,6 +45,7 @@ Options:
   --version                     Show the version and exit.
   --all                         Detect and copy all tables
   --table TEXT                  Specific tables to copy
+  --skip-missing-tables         Skip and report missing source tables named by --table
   --skip TEXT                   When using --all skip these tables
   --redact TEXT...              (table, column) pairs to redact with ***
   --sql TEXT                    Optional SQL query to run
@@ -61,7 +62,12 @@ For example, to save the content of the `blog_entry` table from a PostgreSQL dat
     db-to-sqlite "postgresql://localhost/myblog" blog.db \
         --table=blog_entry
 
-You can specify `--table` more than once.
+You can specify `--table` more than once. If you are copying the same
+list of tables from databases that may not all have the same schema, add
+`--skip-missing-tables` to report and skip tables absent from the source.
+If all requested tables are absent and there is no SQL query to run, the
+destination is left untouched. Without this flag, an absent named table
+still causes an error.
 
 You can also save the data from all of your tables, effectively creating a SQLite copy of your entire database. Any foreign key relationships will be detected and added to the SQLite database. For example:
 
