@@ -70,8 +70,10 @@ def cli(
         conn_args = {"options": "-csearch_path={}".format(postgres_schema)}
     else:
         conn_args = {}
-    if connection.startswith("postgres://"):
-        connection = connection.replace("postgres://", "postgresql://")
+    # The postgresql extra installs psycopg2, even when SQLAlchemy defaults to psycopg.
+    scheme, separator, remainder = connection.partition("://")
+    if separator and scheme in ("postgres", "postgresql"):
+        connection = "postgresql+psycopg2://" + remainder
     db_conn = create_engine(connection, connect_args=conn_args).connect()
     inspector = inspect(db_conn)
     # Figure out which tables we are copying, if any
