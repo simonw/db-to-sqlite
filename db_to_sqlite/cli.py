@@ -3,6 +3,7 @@ import itertools
 import click
 from sqlalchemy import create_engine, inspect, text
 from sqlite_utils import Database
+from sqlite_utils.db import ForeignKey
 
 
 @click.command()
@@ -96,9 +97,9 @@ def cli(
                     (
                         # table, column, other_table, other_column
                         table,
-                        fk["constrained_columns"][0],
+                        tuple(fk["constrained_columns"]),
                         fk["referred_table"],
-                        fk["referred_columns"][0],
+                        tuple(fk["referred_columns"]),
                     )
                     for fk in fks
                 ]
@@ -134,7 +135,7 @@ def cli(
                 else:
                     db[table].insert_all(rows, pk=pks, replace=True)
         foreign_keys_to_add_final = []
-        for table, column, other_table, other_column in foreign_keys_to_add:
+        for table, columns, other_table, other_columns in foreign_keys_to_add:
             # Make sure both tables exist and are not skipped - they may not
             # exist if they were empty and hence .insert_all() didn't have a
             # reason to create them.
@@ -144,11 +145,24 @@ def cli(
                 and db[other_table].exists()
                 and other_table not in skip
                 # Also skip if this column is redacted
-                and ((table, column) not in redact)
+                and not set(columns).intersection(redact_columns.get(table, ()))
             ):
-                foreign_keys_to_add_final.append(
-                    (table, column, other_table, other_column)
-                )
+                if len(columns) == 1:
+                    foreign_keys_to_add_final.append(
+                        (table, columns[0], other_table, other_columns[0])
+                    )
+                elif hasattr(ForeignKey, "is_compound"):
+                    foreign_keys_to_add_final.append(
+                        (table, columns, other_table, other_columns)
+                    )
+                else:
+                    click.echo(
+                        "Warning: skipping composite foreign key on {} ({}); "
+                        "sqlite-utils 4.0 or newer is required".format(
+                            table, ", ".join(columns)
+                        ),
+                        err=True,
+                    )
         if foreign_keys_to_add_final:
             # Add using .add_foreign_keys() to avoid running multiple VACUUMs
             if progress:
@@ -157,8 +171,13 @@ def cli(
                         len(foreign_keys_to_add_final),
                         "s" if len(foreign_keys_to_add_final) != 1 else "",
                         "\n".join(
-                            "  {}.{} => {}.{}".format(*fk)
-                            for fk in foreign_keys_to_add_final
+                            "  {}.{} => {}.{}".format(
+                                table,
+                                format_fk_columns(columns),
+                                other_table,
+                                format_fk_columns(other_columns),
+                            )
+                            for table, columns, other_table, other_columns in foreign_keys_to_add_final
                         ),
                     ),
                     err=True,
@@ -172,6 +191,10 @@ def cli(
         db[output].insert_all(rows, pk=pk)
     if index_fks:
         db.index_foreign_keys()
+
+
+def format_fk_columns(columns):
+    return columns if isinstance(columns, str) else ", ".join(columns)
 
 
 def detect_primary_key(db_conn, table):

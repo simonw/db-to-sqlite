@@ -63,7 +63,7 @@ For example, to save the content of the `blog_entry` table from a PostgreSQL dat
 
 You can specify `--table` more than once.
 
-You can also save the data from all of your tables, effectively creating a SQLite copy of your entire database. Any foreign key relationships will be detected and added to the SQLite database. For example:
+You can also save the data from all of your tables, effectively creating a SQLite copy of your entire database. Foreign key relationships will be detected and added to the SQLite database. Composite foreign keys require sqlite-utils 4.0 or newer; on older versions they are skipped with a warning. For example:
 
     db-to-sqlite "postgresql://localhost/myblog" blog.db \
         --all
