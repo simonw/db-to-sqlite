@@ -72,7 +72,11 @@ def cli(
         conn_args = {}
     if connection.startswith("postgres://"):
         connection = connection.replace("postgres://", "postgresql://")
-    db_conn = create_engine(connection, connect_args=conn_args).connect()
+    ctx = click.get_current_context()
+    engine = create_engine(connection, connect_args=conn_args)
+    ctx.call_on_close(engine.dispose)
+    db_conn = engine.connect()
+    ctx.call_on_close(db_conn.close)
     inspector = inspect(db_conn)
     # Figure out which tables we are copying, if any
     tables = table
